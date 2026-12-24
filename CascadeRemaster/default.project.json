@@ -1,0 +1,17 @@
+{
+  "name": "cascade",
+  "tree": {
+    "$className": "DataModel",
+
+    "StarterPlayer": {
+      "StarterPlayerScripts": {
+        "Client": {
+          "$path": "generated/tests/test.client.luau"
+        },
+        "StandaloneClient": {
+          "$path": "generated/tests/standalone_demo.client.luau"
+        }
+      }
+    }
+  }
+}
