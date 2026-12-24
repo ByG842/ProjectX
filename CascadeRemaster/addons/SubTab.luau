@@ -1,5 +1,5 @@
 --[[
-	SubTabs สำหรับ Cascade Aurora (segmented control แบบ macOS)
+	SubTabs สำหรับ Cascade Aurora (กล่องแยก ตรึงอยู่ใต้ Titlebar)
 
 	local cascade = loadstring(game:HttpGet(CASCADE_URL))()
 	loadstring(game:HttpGet(SUBTAB_URL))()(cascade) -- ต้องเรียกก่อน cascade.New()
@@ -15,6 +15,18 @@ local TweenService = game:GetService("TweenService")
 local function tween(instance, time, style, props)
 	TweenService:Create(instance, TweenInfo.new(time, style, Enum.EasingDirection.Out), props):Play()
 end
+
+-- ปรับขนาดและความมนได้ตรงนี้
+local STYLE = {
+	Height = 30, -- ความสูงกล่อง
+	Radius = 7, -- ความมน
+	Gap = 7, -- ระยะห่างระหว่างกล่อง
+	Padding = 13, -- ระยะซ้ายขวาในกล่อง
+	Icon = 14,
+	TextSize = 13,
+	Left = 17, -- ให้ตรงกับขอบ Form ด้านล่าง
+	BarHeight = 44,
+}
 
 return function(cascade)
 	local create = cascade.Creator.Create
@@ -32,42 +44,64 @@ return function(cascade)
 		local window = self.__window
 		local items = {}
 		local current = 0
-		local moveId = 0
 
-		--// แถบ segmented control
-		local bar = make("Frame", {
+		-- ถ้าสร้างในแท็บโดยตรง จะตรึงแถบไว้ใต้ Titlebar ไม่เลื่อนตามเนื้อหา
+		local pinned = parent:IsA("ScrollingFrame")
+			and parent.Name == "ContentList"
+			and not parent:GetAttribute("SubTabPinned")
+
+		--// แถบกล่องแยก (เลื่อนแนวนอนได้เมื่อจอแคบ)
+		local bar = make("ScrollingFrame", {
 			Name = "SubTabBar",
-			Size = UDim2.new(1, 0, 0, 34),
-			BorderSizePixel = 0,
-		})
-		make("UICorner", { CornerRadius = UDim.new(0, 10), Parent = bar })
-		local stroke = make("UIStroke", { ApplyStrokeMode = Enum.ApplyStrokeMode.Border, Parent = bar })
-
-		local rail = make("Frame", {
-			Name = "Rail",
 			BackgroundTransparency = 1,
-			Position = UDim2.fromOffset(3, 3),
-			Size = UDim2.new(1, -6, 1, -6),
+			BorderSizePixel = 0,
+			Size = UDim2.new(1, 0, 0, STYLE.BarHeight),
+			CanvasSize = UDim2.new(),
+			AutomaticCanvasSize = Enum.AutomaticSize.X,
+			ScrollingDirection = Enum.ScrollingDirection.X,
+			ScrollBarThickness = 0,
+		})
+		make("UIListLayout", {
+			FillDirection = Enum.FillDirection.Horizontal,
+			VerticalAlignment = Enum.VerticalAlignment.Center,
+			Padding = UDim.new(0, STYLE.Gap),
+			SortOrder = Enum.SortOrder.LayoutOrder,
+			Parent = bar,
+		})
+		make("UIPadding", {
+			PaddingLeft = UDim.new(0, pinned and STYLE.Left or 2),
+			PaddingRight = UDim.new(0, pinned and STYLE.Left or 2),
 			Parent = bar,
 		})
 
-		local thumb = make("Frame", {
-			Name = "Thumb",
-			BorderSizePixel = 0,
-			Visible = false,
-			Parent = rail,
-		})
-		make("UICorner", { CornerRadius = UDim.new(0, 8), Parent = thumb })
-		-- ไล่สีเดียวกับแท็บที่เลือกใน sidebar ของ Cascade Aurora
-		make("UIGradient", {
-			Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(100, 230, 235)),
-			Parent = thumb,
-		})
-
-		bar.Parent = parent
-
 		-- กล่องรวมหน้าย่อย ทำให้ลำดับใน page ไม่สลับตอนเปลี่ยนแท็บ
-		local holder = make("Frame", {
+		local holder
+
+		if pinned then
+			parent:SetAttribute("SubTabPinned", true)
+			parent.Position = UDim2.fromOffset(0, STYLE.BarHeight)
+			parent.Size = UDim2.new(1, 0, 1, -STYLE.BarHeight)
+			parent.ClipsDescendants = true -- ไม่ให้เนื้อหาเลื่อนขึ้นไปทับแถบ
+
+			local margins = parent:FindFirstChild("Margins")
+			if margins then
+				margins.PaddingTop = UDim.new(0, 8)
+			end
+
+			-- แสดง/ซ่อนแถบตามหน้าของแท็บ
+			local function follow()
+				bar.Parent = parent.Parent
+			end
+			parent:GetPropertyChangedSignal("Parent"):Connect(follow)
+			parent.Destroying:Connect(function()
+				bar:Destroy()
+			end)
+			follow()
+		else
+			bar.Parent = parent
+		end
+
+		holder = make("Frame", {
 			Name = "SubPages",
 			BackgroundTransparency = 1,
 			Size = UDim2.fromScale(1, 0),
@@ -77,20 +111,25 @@ return function(cascade)
 
 		--// สีตามธีม
 		local function paint(animate)
-			local time = animate and 0.25 or 0
-
-			bar.BackgroundColor3 = theme.Controls.View[1].Value
-			bar.BackgroundTransparency = theme.Controls.View[2].Value
-			stroke.Color = theme.Controls.ViewBorder[1].Value
-			stroke.Transparency = theme.Controls.ViewBorder[2].Value
-			thumb.BackgroundColor3 = theme.Controls.SelectionFocused[1].Value
-			thumb.BackgroundTransparency = theme.Controls.SelectionFocused[2].Value
+			local time = animate and 0.22 or 0
 
 			for index, item in ipairs(items) do
-				local text = index == current and theme.Text.SelectionPrimary
+				local selected = index == current
+				local fill = selected and theme.Controls.SelectionFocused or theme.Controls.View
+				local text = selected and theme.Text.SelectionPrimary
 					or (item.Hovered and theme.Text.Primary or theme.Text.Secondary)
 				local color, alpha = text[1].Value, text[2].Value
 
+				item.Gradient.Enabled = selected
+				item.Stroke.Color = theme.Controls.ViewBorder[1].Value
+
+				tween(item.Button, time, Enum.EasingStyle.Quad, {
+					BackgroundColor3 = fill[1].Value,
+					BackgroundTransparency = fill[2].Value,
+				})
+				tween(item.Stroke, time, Enum.EasingStyle.Quad, {
+					Transparency = selected and 1 or theme.Controls.ViewBorder[2].Value,
+				})
 				tween(item.Label, time, Enum.EasingStyle.Quad, { TextColor3 = color, TextTransparency = alpha })
 				if item.Image then
 					tween(item.Image, time, Enum.EasingStyle.Quad, { ImageColor3 = color, ImageTransparency = alpha })
@@ -107,34 +146,6 @@ return function(cascade)
 		}) do
 			value:Connect(function()
 				task.defer(paint, false)
-			end)
-		end
-
-		--// ตัวเลื่อน: ยืดไปหาเป้าหมายก่อน แล้วค่อยหดเด้งเข้าที่
-		local function moveThumb(from, to)
-			local count = #items
-			local width = 1 / count
-			local target = { Position = UDim2.fromScale((to - 1) * width, 0), Size = UDim2.fromScale(width, 1) }
-
-			moveId += 1
-			local id = moveId
-			thumb.Visible = true
-
-			if from == 0 then
-				thumb.Position, thumb.Size = target.Position, target.Size
-				return
-			end
-
-			local low, high = math.min(from, to), math.max(from, to)
-			tween(thumb, 0.14, Enum.EasingStyle.Quad, {
-				Position = UDim2.new((low - 1) * width, 0, 0, 2),
-				Size = UDim2.new((high - low + 1) * width, 0, 1, -4),
-			})
-
-			task.delay(0.12, function()
-				if id == moveId then
-					tween(thumb, 0.38, Enum.EasingStyle.Back, target)
-				end
 			end)
 		end
 
@@ -167,8 +178,11 @@ return function(cascade)
 				end
 			end
 
-			moveThumb(from, index)
 			paint(true)
+
+			if pinned then
+				parent.CanvasPosition = Vector2.zero
+			end
 
 			-- ล้างช่องค้นหาก่อนสลับ ไม่ให้ของในหน้าเดิมค้างซ่อนอยู่
 			local ok, field = pcall(function()
@@ -195,36 +209,44 @@ return function(cascade)
 			item.Button = make("TextButton", {
 				Name = item.Title,
 				AutoButtonColor = false,
-				BackgroundTransparency = 1,
+				BorderSizePixel = 0,
+				AutomaticSize = Enum.AutomaticSize.X,
+				Size = UDim2.fromOffset(0, STYLE.Height),
 				Text = "",
-				ZIndex = 2,
-				Parent = rail,
+				LayoutOrder = #items + 1,
+				Parent = bar,
 			})
-
-			local inner = make("Frame", {
-				BackgroundTransparency = 1,
-				Size = UDim2.fromScale(1, 1),
-				ZIndex = 2,
+			make("UICorner", { CornerRadius = UDim.new(0, STYLE.Radius), Parent = item.Button })
+			item.Stroke = make("UIStroke", {
+				ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
 				Parent = item.Button,
 			})
-			local scale = make("UIScale", { Parent = inner })
+			item.Gradient = make("UIGradient", {
+				Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(100, 230, 235)),
+				Enabled = false,
+				Parent = item.Button,
+			})
+			local scale = make("UIScale", { Parent = item.Button })
+			make("UIPadding", {
+				PaddingLeft = UDim.new(0, STYLE.Padding),
+				PaddingRight = UDim.new(0, STYLE.Padding),
+				Parent = item.Button,
+			})
 			make("UIListLayout", {
 				FillDirection = Enum.FillDirection.Horizontal,
-				HorizontalAlignment = Enum.HorizontalAlignment.Center,
 				VerticalAlignment = Enum.VerticalAlignment.Center,
 				Padding = UDim.new(0, 6),
 				SortOrder = Enum.SortOrder.LayoutOrder,
-				Parent = inner,
+				Parent = item.Button,
 			})
 
 			if options.Icon then
 				item.Image = make("ImageLabel", {
 					BackgroundTransparency = 1,
 					Image = options.Icon,
-					Size = UDim2.fromOffset(15, 15),
+					Size = UDim2.fromOffset(STYLE.Icon, STYLE.Icon),
 					LayoutOrder = 1,
-					ZIndex = 2,
-					Parent = inner,
+					Parent = item.Button,
 				})
 			end
 
@@ -234,10 +256,9 @@ return function(cascade)
 				Size = UDim2.new(0, 0, 1, 0),
 				FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Medium),
 				Text = item.Title,
-				TextSize = 14,
+				TextSize = STYLE.TextSize,
 				LayoutOrder = 2,
-				ZIndex = 2,
-				Parent = inner,
+				Parent = item.Button,
 			})
 
 			item.Content = make("Frame", {
@@ -288,11 +309,6 @@ return function(cascade)
 			table.insert(items, item)
 			local index = #items
 
-			for i, other in ipairs(items) do
-				other.Button.Position = UDim2.fromScale((i - 1) / #items, 0)
-				other.Button.Size = UDim2.fromScale(1 / #items, 1)
-			end
-
 			item.Button.MouseEnter:Connect(function()
 				item.Hovered = true
 				paint(true)
@@ -303,7 +319,7 @@ return function(cascade)
 				paint(true)
 			end)
 			item.Button.MouseButton1Down:Connect(function()
-				tween(scale, 0.1, Enum.EasingStyle.Quad, { Scale = 0.92 })
+				tween(scale, 0.1, Enum.EasingStyle.Quad, { Scale = 0.94 })
 			end)
 			item.Button.MouseButton1Up:Connect(function()
 				tween(scale, 0.25, Enum.EasingStyle.Back, { Scale = 1 })
@@ -315,7 +331,6 @@ return function(cascade)
 			if current == 0 or options.Selected then
 				controller:Select(index)
 			else
-				moveThumb(0, current)
 				paint(false)
 			end
 
