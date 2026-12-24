@@ -26,8 +26,148 @@ local STYLE = {
 	TextSize = 13,
 	Left = 17, -- ให้ตรงกับขอบ Form ด้านล่าง
 	BarHeight = 44,
+	AssembleTime = 0.5, -- เวลาที่แต่ละชิ้นใช้เลื่อนเข้าที่ (วินาที)
+	AssembleStagger = 0.035, -- หน่วงระหว่างชิ้น (วินาที)
+	AssembleRise = 220, -- ระยะเริ่มต้นแนวตั้ง (พิกเซล) แนวนอนใช้ความกว้างของหน้า
 	Weight = Enum.FontWeight.SemiBold, -- ความหนาตัวอักษร (ใช้เท่ากันทุกกล่อง) Medium < SemiBold < Bold
 }
+
+-- ทิศที่ชิ้นส่วนเลื่อนเข้ามา (วนตามลำดับชิ้น) x: -1 = ซ้าย, 1 = ขวา / y: -1 = บน, 1 = ล่าง
+local DIRECTIONS = {
+	Vector2.new(-1, 0),
+	Vector2.new(1, 0),
+	Vector2.new(0, 1),
+	Vector2.new(-1, -1),
+	Vector2.new(1, 1),
+	Vector2.new(1, -1),
+	Vector2.new(-1, 1),
+}
+
+-- ที่พักของจริงระหว่างเล่นอนิเมชั่น (นอกจอ แต่เลย์เอาต์ยังคำนวณตามปกติ)
+local AWAY = UDim2.fromOffset(100000, 0)
+
+-- แยกหน้าเป็นชิ้น ๆ: หัวข้อ, พื้นกล่อง Form (shell) และแต่ละแถว
+local function collect(object, pieces)
+	if not object:IsA("GuiObject") or not object.Visible then
+		return
+	end
+
+	if object.Name == "PageSection" then
+		for _, child in ipairs(object:GetChildren()) do
+			collect(child, pieces)
+		end
+	elseif object.Name == "Form" then
+		table.insert(pieces, { source = object, shell = true })
+		for _, child in ipairs(object:GetChildren()) do
+			if child:IsA("GuiObject") and child.Visible then
+				table.insert(pieces, { source = child })
+			end
+		end
+	else
+		table.insert(pieces, { source = object })
+	end
+end
+
+-- UIListLayout ล็อกตำแหน่งของจริงไว้ จึงให้สำเนาบินเข้ามาแทน คืนฟังก์ชันสั่งจบทันที
+local function assemble(content, holder, view)
+	local overlay
+	local done = false
+
+	local function finish()
+		if done then
+			return
+		end
+		done = true
+		if overlay then
+			overlay:Destroy()
+		end
+		content.Position = UDim2.new()
+	end
+
+	local function build()
+		overlay = Instance.new("Frame")
+		overlay.Name = "SubTabAssemble"
+		overlay.BackgroundTransparency = 1
+		overlay.BorderSizePixel = 0
+		overlay.Size = UDim2.fromOffset(100, 100)
+		overlay.Parent = holder
+
+		-- อัตรา UIScale ของหน้าต่าง (ใช้แปลงพิกเซลจริงกลับเป็น offset)
+		local scale = overlay.AbsoluteSize.X / 100
+		overlay.Size = UDim2.new()
+		if scale <= 0 then
+			finish()
+			return
+		end
+
+		local pieces = {}
+		for _, child in ipairs(content:GetChildren()) do
+			collect(child, pieces)
+		end
+
+		local width = content.AbsoluteSize.X / scale
+		local bottom = view.AbsolutePosition.Y + view.AbsoluteSize.Y
+		local count = 0
+
+		for _, piece in ipairs(pieces) do
+			local source = piece.source
+
+			-- ชิ้นที่อยู่ต่ำกว่าจอไม่ต้องทำสำเนา
+			if source.AbsolutePosition.Y <= bottom then
+				local copy = source:Clone()
+				if piece.shell then
+					for _, child in ipairs(copy:GetChildren()) do
+						if child:IsA("GuiObject") then
+							child:Destroy()
+						end
+					end
+				end
+
+				local offset = (source.AbsolutePosition - content.AbsolutePosition) / scale
+				local target = UDim2.fromOffset(offset.X, offset.Y)
+				local direction = DIRECTIONS[count % #DIRECTIONS + 1]
+
+				copy:SetAttribute("SearchIndex", nil) -- ไม่ให้ช่องค้นหาเจอสำเนา
+				copy.AutomaticSize = Enum.AutomaticSize.None
+				copy.AnchorPoint = Vector2.zero
+				copy.Size = UDim2.fromOffset(source.AbsoluteSize.X / scale, source.AbsoluteSize.Y / scale)
+				copy.Position = target
+					+ UDim2.fromOffset(direction.X * width, direction.Y * STYLE.AssembleRise)
+				copy.ZIndex = piece.shell and 1 or 2
+				copy.Parent = overlay
+
+				local info = TweenInfo.new(
+					STYLE.AssembleTime,
+					Enum.EasingStyle.Quint,
+					Enum.EasingDirection.Out,
+					0,
+					false,
+					math.min(count, 14) * STYLE.AssembleStagger
+				)
+				TweenService:Create(copy, info, { Position = target }):Play()
+				count += 1
+			end
+		end
+
+		task.delay(STYLE.AssembleTime + math.min(count, 14) * STYLE.AssembleStagger, finish)
+	end
+
+	content.Position = AWAY
+	task.spawn(function()
+		task.wait() -- รอ 1 เฟรมให้เลย์เอาต์คำนวณตำแหน่ง
+		if done then
+			return
+		end
+
+		local ok, err = pcall(build)
+		if not ok then
+			warn("[SubTabs] assemble error: " .. tostring(err))
+			finish() -- พลาดก็แสดงของจริงทันที
+		end
+	end)
+
+	return finish
+end
 
 return function(cascade)
 	local create = cascade.Creator.Create
@@ -45,6 +185,7 @@ return function(cascade)
 		local window = self.__window
 		local items = {}
 		local current = 0
+		local stopAssemble -- จบอนิเมชั่นประกอบที่ค้างอยู่
 
 		-- ถ้าสร้างในแท็บโดยตรง จะตรึงแถบไว้ใต้ Titlebar ไม่เลื่อนตามเนื้อหา
 		local pinned = parent:IsA("ScrollingFrame")
@@ -171,16 +312,19 @@ return function(cascade)
 					return
 				end
 
+				if stopAssemble then
+					stopAssemble()
+					stopAssemble = nil
+				end
+
 				for i, item in ipairs(items) do
 					item.Content.Parent = i == index and holder or nil
 					item.Object.Selected = i == index
 				end
 
-				-- เนื้อหาลอยขึ้นจากด้านล่าง
+				-- ชิ้นส่วนเลื่อนมาประกอบกันจากหลายทิศ
 				if from ~= 0 then
-					local padding = items[index].Padding
-					padding.PaddingTop = UDim.new(0, 22)
-					tween(padding, 0.45, Enum.EasingStyle.Quint, { PaddingTop = UDim.new(0, 0) })
+					stopAssemble = assemble(items[index].Content, holder, parent)
 				end
 			end
 
@@ -232,7 +376,6 @@ return function(cascade)
 				Enabled = false,
 				Parent = item.Button,
 			})
-			local scale = make("UIScale", { Parent = item.Button })
 			make("UIPadding", {
 				PaddingLeft = UDim.new(0, STYLE.Padding),
 				PaddingRight = UDim.new(0, STYLE.Padding),
@@ -278,7 +421,6 @@ return function(cascade)
 				SortOrder = Enum.SortOrder.LayoutOrder,
 				Parent = item.Content,
 			})
-			item.Padding = make("UIPadding", { Parent = item.Content })
 
 			-- เว้นระยะหัวข้อ PageSection ให้เหมือน Page ปกติ
 			local previous = nil
@@ -321,14 +463,7 @@ return function(cascade)
 			end)
 			item.Button.MouseLeave:Connect(function()
 				item.Hovered = false
-				tween(scale, 0.2, Enum.EasingStyle.Back, { Scale = 1 })
 				paint(true)
-			end)
-			item.Button.MouseButton1Down:Connect(function()
-				tween(scale, 0.1, Enum.EasingStyle.Quad, { Scale = 0.94 })
-			end)
-			item.Button.MouseButton1Up:Connect(function()
-				tween(scale, 0.25, Enum.EasingStyle.Back, { Scale = 1 })
 			end)
 			item.Button.MouseButton1Click:Connect(function()
 				controller:Select(index)
