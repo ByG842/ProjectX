@@ -26,6 +26,7 @@ local STYLE = {
 	TextSize = 13,
 	Left = 17, -- ให้ตรงกับขอบ Form ด้านล่าง
 	BarHeight = 44,
+	Weight = Enum.FontWeight.SemiBold, -- ความหนาตัวอักษร (ใช้เท่ากันทุกกล่อง) Medium < SemiBold < Bold
 }
 
 return function(cascade)
@@ -119,6 +120,11 @@ return function(cascade)
 				local text = selected and theme.Text.SelectionPrimary
 					or (item.Hovered and theme.Text.Primary or theme.Text.Secondary)
 				local color, alpha = text[1].Value, text[2].Value
+
+				-- อันที่เลือกเป็นสีขาวล้วน
+				if selected then
+					color, alpha = Color3.new(1, 1, 1), 0
+				end
 
 				item.Gradient.Enabled = selected
 				item.Stroke.Color = theme.Controls.ViewBorder[1].Value
@@ -254,7 +260,7 @@ return function(cascade)
 				BackgroundTransparency = 1,
 				AutomaticSize = Enum.AutomaticSize.X,
 				Size = UDim2.new(0, 0, 1, 0),
-				FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", Enum.FontWeight.Medium),
+				FontFace = Font.new("rbxasset://fonts/families/BuilderSans.json", STYLE.Weight),
 				Text = item.Title,
 				TextSize = STYLE.TextSize,
 				LayoutOrder = 2,
