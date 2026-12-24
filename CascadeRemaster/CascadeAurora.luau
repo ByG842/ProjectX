@@ -6120,11 +6120,10 @@ BorderColor3=Color3.fromRGB(0,0,0),BorderSizePixel=0,Size=UDim2.fromScale(1,1),e
 BackgroundTransparency=1,BorderColor3=Color3.fromRGB(0,0,0),BorderSizePixel=0,
 Size=UDim2.fromScale(0,1),e'UIListLayout'{Name='UIListLayout',FillDirection=Enum
 .FillDirection.Horizontal,Padding=UDim.new(0,8),SortOrder=Enum.SortOrder.
-LayoutOrder,VerticalAlignment=Enum.VerticalAlignment.Center},e'ImageLabel'{Name='TitleIcon',BackgroundTransparency=1,BorderSizePixel=0,LayoutOrder=2,
-Size=UDim2.fromOffset(32,32),Visible=false,e'UICorner'{CornerRadius=UDim.new(0,8)}},e'Frame'{Name=
+LayoutOrder,VerticalAlignment=Enum.VerticalAlignment.Center},e'Frame'{Name=
 'TitleSubtitle',AutomaticSize=Enum.AutomaticSize.XY,BackgroundColor3=Color3.
 fromRGB(255,255,255),BackgroundTransparency=1,BorderColor3=Color3.fromRGB(0,0,0)
-,BorderSizePixel=0,LayoutOrder=3,e'UIListLayout'{Name='UIListLayout',SortOrder=
+,BorderSizePixel=0,LayoutOrder=2,e'UIListLayout'{Name='UIListLayout',SortOrder=
 Enum.SortOrder.LayoutOrder,VerticalAlignment=Enum.VerticalAlignment.Center},e
 'TextLabel'{Name='Subtitle',AutomaticSize=Enum.AutomaticSize.X,
 BackgroundTransparency=1,BorderColor3=Color3.fromRGB(0,0,0),BorderSizePixel=0,
@@ -6198,8 +6197,7 @@ FindFirstChild'CornerClipLeft')h.CornerClipRight=(h.Body:FindFirstChild
 NavigationButtons=(h.Leading:FindFirstChild'NavigationButtons')h.Back=(h.
 NavigationButtons:FindFirstChild'Back')h.Forward=(h.NavigationButtons:
 FindFirstChild'Forward')h.SidebarButton=(h.Leading:FindFirstChild'SidebarButton'
-:FindFirstChild'Image')h.TitleIcon=h.Leading:FindFirstChild'TitleIcon'
-h.TitleStack=(h.Leading:FindFirstChild'TitleSubtitle')h.
+:FindFirstChild'Image')h.TitleStack=(h.Leading:FindFirstChild'TitleSubtitle')h.
 Title=(h.TitleStack:FindFirstChild'Title')h.Subtitle=(h.TitleStack:
 FindFirstChild'Subtitle')h.SearchField=d h.SearchField.Body.Size=UDim2.
 fromOffset(126,28)h.SearchField.Field.Size=UDim2.fromOffset(90,0)h.SearchField.
@@ -6323,13 +6321,15 @@ Value end,ImageTransparency=function()return c.CanZoom and b.Theme.Controls.Zoom
 [2].Value or b.Theme.Controls.WindowControlDisabled[2].Value end}}f.Body=e
 'Frame'{Name='WindowControls',AnchorPoint=Vector2.new(0,0.5),BackgroundColor3=
 Color3.fromRGB(255,255,255),BackgroundTransparency=1,BorderColor3=Color3.
-fromRGB(0,0,0),BorderSizePixel=0,Position=UDim2.fromScale(0,0.5),Size=UDim2.fromOffset(114,38),e'UIListLayout'{Name='UIListLayout',FillDirection=Enum.
-FillDirection.Horizontal,Padding=UDim.new(0,10),SortOrder=Enum.SortOrder.
+fromRGB(0,0,0),BorderSizePixel=0,Position=UDim2.fromScale(0,0.5),Size=UDim2.
+fromOffset(92,38),e'UIListLayout'{Name='UIListLayout',FillDirection=Enum.
+FillDirection.Horizontal,Padding=UDim.new(0,8),SortOrder=Enum.SortOrder.
 LayoutOrder,VerticalAlignment=Enum.VerticalAlignment.Center},e'UIPadding'{Name=
 'UIPadding',PaddingLeft=UDim.new(0,20),PaddingRight=UDim.new(0,20)}}f.Exit=e
 'ImageButton'{Name='Exit',AutoButtonColor=false,BackgroundColor3=Color3.fromRGB(
 255,255,255),BackgroundTransparency=1,BorderColor3=Color3.fromRGB(0,0,0),
-BorderSizePixel=0,Image='rbxassetid://132228700346004',Size=UDim2.fromOffset(18,18),Parent=f.Body.__instance,__dynamicKeys={ImageColor3=b.Theme.Controls.Exit[1]
+BorderSizePixel=0,Image='rbxassetid://132228700346004',Size=UDim2.fromOffset(12,
+12),Parent=f.Body.__instance,__dynamicKeys={ImageColor3=b.Theme.Controls.Exit[1]
 ,ImageTransparency=b.Theme.Controls.Exit[2]},__contextKeys=g.Exit,e'ImageLabel'{
 Name='Stroke',BackgroundColor3=Color3.fromRGB(255,255,255),
 BackgroundTransparency=1,BorderColor3=Color3.fromRGB(0,0,0),BorderSizePixel=0,
@@ -6344,7 +6344,7 @@ WindowControlIcon[1],ImageTransparency=b.Theme.Controls.WindowControlIcon[2]}}}f
 .Minimize=e'ImageButton'{Name='Minimize',AutoButtonColor=false,BackgroundColor3=
 Color3.fromRGB(255,255,255),BackgroundTransparency=1,BorderColor3=Color3.
 fromRGB(0,0,0),BorderSizePixel=0,Image='rbxassetid://132228700346004',
-LayoutOrder=1,Size=UDim2.fromOffset(18,18),Parent=f.Body.__instance,
+LayoutOrder=1,Size=UDim2.fromOffset(12,12),Parent=f.Body.__instance,
 __dynamicKeys={ImageColor3=b.Theme.Controls.Minimize[1],ImageTransparency=b.
 Theme.Controls.Minimize[2]},__contextKeys=g.Minimize,e'ImageLabel'{Name='Stroke'
 ,BackgroundColor3=Color3.fromRGB(255,255,255),BackgroundTransparency=1,
@@ -6359,7 +6359,8 @@ fromScale(1,1),Visible=false,__dynamicKeys={ImageColor3=b.Theme.Controls.
 WindowControlIcon[1],ImageTransparency=b.Theme.Controls.WindowControlIcon[2]}}}f
 .Zoom=e'ImageButton'{Name='Zoom',AutoButtonColor=false,BackgroundColor3=Color3.
 fromRGB(255,255,255),BackgroundTransparency=1,BorderColor3=Color3.fromRGB(0,0,0)
-,BorderSizePixel=0,Image='rbxassetid://132228700346004',LayoutOrder=2,Size=UDim2.fromOffset(18,18),Parent=f.Body.__instance,__dynamicKeys={ImageColor3=b.Theme.
+,BorderSizePixel=0,Image='rbxassetid://132228700346004',LayoutOrder=2,Size=UDim2
+.fromOffset(12,12),Parent=f.Body.__instance,__dynamicKeys={ImageColor3=b.Theme.
 Controls.Zoom[1],ImageTransparency=b.Theme.Controls.Zoom[2]},__contextKeys=g.
 Zoom,e'ImageLabel'{Name='Stroke',BackgroundColor3=Color3.fromRGB(255,255,255),
 BackgroundTransparency=1,BorderColor3=Color3.fromRGB(0,0,0),BorderSizePixel=0,
@@ -6453,8 +6454,7 @@ FindFirstChild'Toolbar')p.ContentBody=(p.Body:FindFirstChild'ContentBody')p.
 Content=(p.ContentBody:FindFirstChild'Content')p.CornerClip=(p.ContentBody:
 FindFirstChild'CornerClip')p.Titlebar=h p.Titlebar.Body.Parent=p.ContentBody p.
 WindowControls=w p.WindowControls.Body.Parent=p.Toolbar q=p.Body.Size r=p.Body.
-Position local y={Icon=function(y)p.Titlebar.TitleIcon.Visible=y and true or false
-if y then p.Titlebar.TitleIcon.Image=y end end,Title=function(y)p.Titlebar.Title.Visible=y and true or false
+Position local y={Title=function(y)p.Titlebar.Title.Visible=y and true or false
 if y then p.Titlebar.Title.Text=y end end,Subtitle=function(y)p.Titlebar.
 Subtitle.Visible=y and true or false if y then p.Titlebar.Subtitle.Text=y end
 end,Searching=function(y)p.Titlebar.SearchField.Body.Parent=y and p.Titlebar.
