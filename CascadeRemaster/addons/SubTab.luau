@@ -26,50 +26,50 @@ local STYLE = {
 	TextSize = 13,
 	Left = 17, -- ให้ตรงกับขอบ Form ด้านล่าง
 	BarHeight = 44,
-	AssembleTime = 0.5, -- เวลาที่แต่ละชิ้นใช้เลื่อนเข้าที่ (วินาที)
-	AssembleStagger = 0.035, -- หน่วงระหว่างชิ้น (วินาที)
-	AssembleRise = 220, -- ระยะเริ่มต้นแนวตั้ง (พิกเซล) แนวนอนใช้ความกว้างของหน้า
+	RevealTime = 0.42, -- เวลาที่แต่ละชิ้นใช้จางเข้าที่ (วินาที)
+	RevealStagger = 0.04, -- หน่วงระหว่างแถว บนลงล่าง (วินาที)
+	RevealSlide = 28, -- ระยะเลื่อนแนวนอน (พิกเซล)
 	Weight = Enum.FontWeight.SemiBold, -- ความหนาตัวอักษร (ใช้เท่ากันทุกกล่อง) Medium < SemiBold < Bold
-}
-
--- ทิศที่ชิ้นส่วนเลื่อนเข้ามา (วนตามลำดับชิ้น) x: -1 = ซ้าย, 1 = ขวา / y: -1 = บน, 1 = ล่าง
-local DIRECTIONS = {
-	Vector2.new(-1, 0),
-	Vector2.new(1, 0),
-	Vector2.new(0, 1),
-	Vector2.new(-1, -1),
-	Vector2.new(1, 1),
-	Vector2.new(1, -1),
-	Vector2.new(-1, 1),
 }
 
 -- ที่พักของจริงระหว่างเล่นอนิเมชั่น (นอกจอ แต่เลย์เอาต์ยังคำนวณตามปกติ)
 local AWAY = UDim2.fromOffset(100000, 0)
+local BLEED = 4 -- เผื่อขอบให้ UIStroke ไม่โดน CanvasGroup ตัด
+local MAX_STEPS = 10 -- แถวหลังจากนี้เข้าพร้อมกัน หน้ายาวจะได้ไม่รอนาน
 
--- แยกหน้าเป็นชิ้น ๆ: หัวข้อ, พื้นกล่อง Form (shell) และแต่ละแถว
+-- แยกหน้าเป็นชิ้น ๆ ตามลำดับบนลงล่าง
+-- หัวข้อและแถว = เลื่อน + จาง, พื้นกล่อง Form (shell) = จางอย่างเดียว อยู่นิ่งเป็นกรอบให้แถว
 local function collect(object, pieces)
 	if not object:IsA("GuiObject") or not object.Visible then
 		return
 	end
 
-	if object.Name == "PageSection" then
-		for _, child in ipairs(object:GetChildren()) do
-			collect(child, pieces)
+	if object.Name == "PageSection" or object.Name == "Form" then
+		if object.Name == "Form" then
+			table.insert(pieces, { source = object, shell = true })
 		end
-	elseif object.Name == "Form" then
-		table.insert(pieces, { source = object, shell = true })
+
+		local children = {}
 		for _, child in ipairs(object:GetChildren()) do
-			if child:IsA("GuiObject") and child.Visible then
-				table.insert(pieces, { source = child })
+			if child:IsA("GuiObject") then
+				table.insert(children, child)
 			end
+		end
+		table.sort(children, function(x, y)
+			return x.AbsolutePosition.Y < y.AbsolutePosition.Y
+		end)
+
+		for _, child in ipairs(children) do
+			collect(child, pieces)
 		end
 	else
 		table.insert(pieces, { source = object })
 	end
 end
 
--- UIListLayout ล็อกตำแหน่งของจริงไว้ จึงให้สำเนาบินเข้ามาแทน คืนฟังก์ชันสั่งจบทันที
-local function assemble(content, holder, view)
+-- UIListLayout ล็อกตำแหน่งของจริงไว้ จึงเล่นอนิเมชั่นบนสำเนา คืนฟังก์ชันสั่งจบทันที
+-- side: 1 = เลื่อนเข้าจากขวา, -1 = จากซ้าย
+local function reveal(content, holder, view, side)
 	local overlay
 	local done = false
 
@@ -86,7 +86,7 @@ local function assemble(content, holder, view)
 
 	local function build()
 		overlay = Instance.new("Frame")
-		overlay.Name = "SubTabAssemble"
+		overlay.Name = "SubTabReveal"
 		overlay.BackgroundTransparency = 1
 		overlay.BorderSizePixel = 0
 		overlay.Size = UDim2.fromOffset(100, 100)
@@ -101,19 +101,29 @@ local function assemble(content, holder, view)
 		end
 
 		local pieces = {}
+		local sections = {}
 		for _, child in ipairs(content:GetChildren()) do
+			if child:IsA("GuiObject") then
+				table.insert(sections, child)
+			end
+		end
+		table.sort(sections, function(x, y)
+			return x.AbsolutePosition.Y < y.AbsolutePosition.Y
+		end)
+		for _, child in ipairs(sections) do
 			collect(child, pieces)
 		end
 
-		local width = content.AbsoluteSize.X / scale
 		local bottom = view.AbsolutePosition.Y + view.AbsoluteSize.Y
-		local count = 0
+		local step = 0
+		local longest = 0
 
 		for _, piece in ipairs(pieces) do
 			local source = piece.source
+			local top = source.AbsolutePosition.Y
 
 			-- ชิ้นที่อยู่ต่ำกว่าจอไม่ต้องทำสำเนา
-			if source.AbsolutePosition.Y <= bottom then
+			if top < bottom then
 				local copy = source:Clone()
 				if piece.shell then
 					for _, child in ipairs(copy:GetChildren()) do
@@ -123,33 +133,50 @@ local function assemble(content, holder, view)
 					end
 				end
 
+				local width = source.AbsoluteSize.X / scale
+				local height = source.AbsoluteSize.Y / scale
+				local seen = math.min(height, (bottom - top) / scale) -- ตัดเท่าที่เห็น ภาพจะคม
 				local offset = (source.AbsolutePosition - content.AbsolutePosition) / scale
-				local target = UDim2.fromOffset(offset.X, offset.Y)
-				local direction = DIRECTIONS[count % #DIRECTIONS + 1]
 
 				copy:SetAttribute("SearchIndex", nil) -- ไม่ให้ช่องค้นหาเจอสำเนา
 				copy.AutomaticSize = Enum.AutomaticSize.None
 				copy.AnchorPoint = Vector2.zero
-				copy.Size = UDim2.fromOffset(source.AbsoluteSize.X / scale, source.AbsoluteSize.Y / scale)
-				copy.Position = target
-					+ UDim2.fromOffset(direction.X * width, direction.Y * STYLE.AssembleRise)
-				copy.ZIndex = piece.shell and 1 or 2
-				copy.Parent = overlay
+				copy.Position = UDim2.fromOffset(BLEED, BLEED)
+				copy.Size = UDim2.fromOffset(width, height)
 
+				local target = UDim2.fromOffset(offset.X - BLEED, offset.Y - BLEED)
+				local shift = piece.shell and 0 or side * STYLE.RevealSlide
+
+				local group = Instance.new("CanvasGroup")
+				group.BackgroundTransparency = 1
+				group.BorderSizePixel = 0
+				group.GroupTransparency = 1
+				group.Size = UDim2.fromOffset(width + BLEED * 2, seen + BLEED * 2)
+				group.Position = target + UDim2.fromOffset(shift, 0)
+				group.ZIndex = piece.shell and 1 or 2
+				copy.Parent = group
+				group.Parent = overlay
+
+				local delay = math.min(step, MAX_STEPS) * STYLE.RevealStagger
 				local info = TweenInfo.new(
-					STYLE.AssembleTime,
+					STYLE.RevealTime,
 					Enum.EasingStyle.Quint,
 					Enum.EasingDirection.Out,
 					0,
 					false,
-					math.min(count, 14) * STYLE.AssembleStagger
+					delay
 				)
-				TweenService:Create(copy, info, { Position = target }):Play()
-				count += 1
+				TweenService:Create(group, info, { Position = target, GroupTransparency = 0 }):Play()
+				longest = math.max(longest, delay)
+
+				-- กรอบกล่องเข้าพร้อมแถวแรกของมัน จึงไม่นับเป็นจังหวะ
+				if not piece.shell then
+					step += 1
+				end
 			end
 		end
 
-		task.delay(STYLE.AssembleTime + math.min(count, 14) * STYLE.AssembleStagger, finish)
+		task.delay(STYLE.RevealTime + longest, finish)
 	end
 
 	content.Position = AWAY
@@ -161,7 +188,7 @@ local function assemble(content, holder, view)
 
 		local ok, err = pcall(build)
 		if not ok then
-			warn("[SubTabs] assemble error: " .. tostring(err))
+			warn("[SubTabs] reveal error: " .. tostring(err))
 			finish() -- พลาดก็แสดงของจริงทันที
 		end
 	end)
@@ -185,7 +212,7 @@ return function(cascade)
 		local window = self.__window
 		local items = {}
 		local current = 0
-		local stopAssemble -- จบอนิเมชั่นประกอบที่ค้างอยู่
+		local stopReveal -- จบอนิเมชั่นสลับหน้าที่ค้างอยู่
 
 		-- ถ้าสร้างในแท็บโดยตรง จะตรึงแถบไว้ใต้ Titlebar ไม่เลื่อนตามเนื้อหา
 		local pinned = parent:IsA("ScrollingFrame")
@@ -312,9 +339,9 @@ return function(cascade)
 					return
 				end
 
-				if stopAssemble then
-					stopAssemble()
-					stopAssemble = nil
+				if stopReveal then
+					stopReveal()
+					stopReveal = nil
 				end
 
 				for i, item in ipairs(items) do
@@ -322,9 +349,9 @@ return function(cascade)
 					item.Object.Selected = i == index
 				end
 
-				-- ชิ้นส่วนเลื่อนมาประกอบกันจากหลายทิศ
+				-- แถวจางเข้ามาทีละแถว จากฝั่งเดียวกับแท็บที่กด
 				if from ~= 0 then
-					stopAssemble = assemble(items[index].Content, holder, parent)
+					stopReveal = reveal(items[index].Content, holder, parent, index > from and 1 or -1)
 				end
 			end
 
